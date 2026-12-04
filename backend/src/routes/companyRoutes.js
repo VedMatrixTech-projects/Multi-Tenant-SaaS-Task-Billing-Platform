@@ -6,6 +6,7 @@ import Invitation from "../models/Invitation.js";
 import crypto from "crypto";
 import Subscription from "../models/Subscription.js";
 import { getPlan } from "../config/planCatalog.js";
+import { audit } from "../services/activity.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -56,6 +57,7 @@ router.post("/invitations", requireRole("COMPANY_ADMIN"), async (req, res, next)
     const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
     await Invitation.create({ email, role, company: req.user.company._id, tokenHash,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), invitedBy: req.user._id });
+    await audit({ company: req.user.company._id, actor: req.user._id, action: "TEAM_INVITED", entityType: "Invitation", details: { label: email, role } });
     const baseUrl = process.env.CLIENT_URL || "http://localhost:5173";
     res.status(201).json({ message: "Invitation created. Share this link with the employee.", invitation: {
       email, role, expiresInDays: 7, inviteUrl: baseUrl + "/accept-invitation?token=" + rawToken
@@ -77,6 +79,7 @@ router.patch("/employees/:id", requireRole("COMPANY_ADMIN"), async (req, res, ne
       { $set: update }, { new: true, runValidators: true }
     ).select("name email role isActive");
     if (!employee) return res.status(404).json({ message: "Employee not found in your company" });
+    await audit({ company: req.user.company._id, actor: req.user._id, action: "TEAM_MEMBER_UPDATED", entityType: "User", entityId: employee._id, details: { label: employee.name, role: employee.role, isActive: employee.isActive } });
     res.json({ employee });
   } catch (error) { next(error); }
 });
