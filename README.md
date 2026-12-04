@@ -23,7 +23,7 @@ Company registration, secure login, JWT authentication and private company works
 - Kanban workflow: TODO, IN_PROGRESS, REVIEW and DONE.
 - Employees see only projects/tasks assigned to them and can update their own task status.
 - Company Admins and the assigned Project Manager can manage task details and assignments.
-- Project Managers, assigned employees and Company Admins can add task comments.
+- Project Managers, assigned employees and Company Admins can add task comments and attach supporting documents through HTTP(S) links (file storage/upload is not configured).
 - Project and task queries are tenant-scoped on the server; IDs from another company cannot be used to access records.
 - Project list shows task counts by status for progress tracking.
 
@@ -35,7 +35,7 @@ Company registration, secure login, JWT authentication and private company works
 | GET | /api/projects/:projectId/tasks | Project Admin/Manager or assigned employee |
 | POST | /api/projects/:projectId/tasks | Company Admin or assigned Project Manager |
 | PATCH | /api/tasks/:taskId | Company Admin, assigned Project Manager, or assigned employee (status only) |
-| POST | /api/tasks/:taskId/comments | Company Admin, assigned Project Manager, or assigned employee |
+| POST | /api/tasks/:taskId/comments | Company Admin, assigned Project Manager, or assigned employee |\n| POST | /api/tasks/:taskId/attachments | Company Admin, assigned Project Manager, or assigned employee |
 | GET | /api/team-members | Company Admin or Project Manager |
 
 ## Run locally
