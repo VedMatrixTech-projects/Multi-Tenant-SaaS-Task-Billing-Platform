@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import ProjectTaskWorkspace from "./ProjectTaskWorkspace.jsx";
 import BillingWorkspace from "./BillingWorkspace.jsx";
 import ActivityCenter from "./ActivityCenter.jsx";
+import { localApi, resetLocalDemo } from "./localStorageApi.js";
 
 const API = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:5000/api" : "")).replace(/\/+$/, "");
 
@@ -18,26 +19,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [inviteUrl, setInviteUrl] = useState("");
 
-  async function api(path, options = {}) {
-    if (!API) {
-      throw new Error("The API server is not configured. In Netlify, set VITE_API_URL to your deployed backend URL ending in /api, then redeploy the site.");
-    }
-    let response;
-    try {
-      response = await fetch(API + path, {
-        ...options,
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}), ...options.headers }
-      });
-    } catch {
-      throw new Error("Cannot reach the API server. Check that your backend is deployed, its URL is correct, and its CORS CLIENT_URL allows this website.");
-    }
-    const raw = await response.text();
-    let result = {};
-    try { result = raw ? JSON.parse(raw) : {}; }
-    catch { result = { message: "The API returned an invalid response. Check the backend deployment and API URL." }; }
-    if (!response.ok) throw new Error(result.message || "Request failed (" + response.status + ")");
-    return result;
-  }
+  async function api(path, options = {}) {\n    return localApi(path, options);\n  }
 
   async function loadDashboard(currentUser = user) {
     if (!currentUser) return;
@@ -174,9 +156,9 @@ export default function App() {
 
   return <main className="auth-layout">
     <section className="hero-panel"><div className="brand brand-white"><span className="brand-mark">T</span> TaskFlow</div><div className="hero-copy"><div className="eyebrow eyebrow-light">MULTI-TENANT WORK MANAGEMENT</div><h1>Bring your entire team together.</h1><p>Secure company workspaces, team roles and employee collaboration in one simple platform.</p><div className="hero-points"><span>✓ Separate company workspaces</span><span>✓ Role-based access</span><span>✓ Simple team invitations</span></div></div><div className="hero-footer">Multi-Tenant SaaS Task &amp; Billing Platform</div></section>
-    <section className="form-panel"><div className="form-wrap"><div className="eyebrow">GET STARTED</div>{!API && <div className="error-message">Production API is not configured. Add VITE_API_URL in Netlify environment variables (your deployed backend URL ending in /api), then trigger a new deploy.</div>}{error && <div className="error-message">{error}</div>}<h2>{mode === "accept" ? "Join your team" : mode === "register" ? "Create your workspace" : "Welcome back"}</h2><p className="muted">{mode === "accept" ? "Finish setting up your invited employee account." : "Sign in or register your company to continue."}</p>
+    <section className="form-panel"><div className="form-wrap"><div className="eyebrow">GET STARTED</div>{error && <div className="error-message">{error}</div>}<h2>{mode === "accept" ? "Join your team" : mode === "register" ? "Create your workspace" : "Welcome back"}</h2><p className="muted">{mode === "accept" ? "Finish setting up your invited employee account." : "Sign in or register your company to continue. This demo saves data in this browser only."}</p>
       {mode !== "accept" && <div className="tabs"><button className={mode === "register" ? "tab active" : "tab"} onClick={() => {setMode("register");setError("");}}>Create account</button><button className={mode === "login" ? "tab active" : "tab"} onClick={() => {setMode("login");setError("");}}>Sign in</button></div>}
-      <form onSubmit={submitAuth}>
+      {mode === "login" && <div className="demo-credentials"><strong>Demo accounts · Password: Demo@123</strong><span>Company Admin: admin@demo.com</span><span>Project Manager: manager@demo.com</span><span>Employee: employee@demo.com</span><span>Super Admin: superadmin@demo.com</span><button type="button" className="text-button" onClick={resetLocalDemo}>Reset demo data</button></div>}\n      <form onSubmit={submitAuth}>
         {mode === "register" && <><label>Full name<input name="name" value={form.name} onChange={change} required placeholder="Your full name" /></label><label>Company name<input name="companyName" value={form.companyName} onChange={change} required placeholder="Your company" /></label></>}
         {mode === "accept" && <label>Your name<input name="name" value={form.name} onChange={change} required placeholder="Your full name" /></label>}
         {mode !== "accept" && <label>Work email<input type="email" name="email" value={form.email} onChange={change} required placeholder="you@company.com" /></label>}
