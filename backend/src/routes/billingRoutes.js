@@ -6,6 +6,7 @@ import requireRole from "../middleware/requireRole.js";
 import Subscription from "../models/Subscription.js";
 import Invoice from "../models/Invoice.js";
 import { plans } from "../config/planCatalog.js";
+import { audit } from "../services/activity.js";
 
 const router = Router();
 router.use(requireAuth, requireRole("COMPANY_ADMIN"));
@@ -51,6 +52,7 @@ router.put("/subscription", async (req, res, next) => {
     subscription.cancelAtPeriodEnd = false;
     subscription.status = plan.monthlyPrice === 0 ? "ACTIVE" : "PAST_DUE";
     await subscription.save();
+    await audit({ company: companyId(req), actor: req.user._id, action: "SUBSCRIPTION_CHANGED", entityType: "Subscription", entityId: subscription._id, details: { label: plan.name, billingCycle: cycle } });
 
     let invoice = null;
     const amount = cycle === "YEARLY" ? plan.yearlyPrice : plan.monthlyPrice;
@@ -90,6 +92,7 @@ router.post("/invoices", async (req, res, next) => {
       company: companyId(req), invoiceNumber: invoiceNo(), items, subtotal, taxPercent, taxAmount, total: money(subtotal + taxAmount),
       dueDate, notes: String(req.body.notes || "").slice(0, 1000), createdBy: req.user._id
     });
+    await audit({ company: companyId(req), actor: req.user._id, action: "INVOICE_CREATED", entityType: "Invoice", entityId: invoice._id, details: { label: invoice.invoiceNumber, total: invoice.total } });
     res.status(201).json({ invoice });
   } catch (error) { next(error); }
 });
@@ -110,6 +113,7 @@ router.post("/invoices/:id/mark-paid", async (req, res, next) => {
         await currentSubscription.save();
       }
     }
+    await audit({ company: companyId(req), actor: req.user._id, action: "INVOICE_MARKED_PAID", entityType: "Invoice", entityId: invoice._id, details: { label: invoice.invoiceNumber, total: invoice.total } });
     res.json({ invoice, message: "Payment recorded manually. Verify receipt outside the platform before using this action." });
   } catch (error) { next(error); }
 });
@@ -122,6 +126,7 @@ router.post("/invoices/:id/void", async (req, res, next) => {
     if (invoice.status !== "ISSUED") return res.status(409).json({ message: "Only issued invoices can be voided" });
     invoice.status = "VOID";
     await invoice.save();
+    await audit({ company: companyId(req), actor: req.user._id, action: "INVOICE_VOIDED", entityType: "Invoice", entityId: invoice._id, details: { label: invoice.invoiceNumber } });
     res.json({ invoice, message: "Invoice voided" });
   } catch (error) { next(error); }
 });
@@ -132,6 +137,7 @@ router.post("/subscription/cancel", async (req, res, next) => {
     subscription.status = "CANCELED";
     subscription.cancelAtPeriodEnd = true;
     await subscription.save();
+    await audit({ company: companyId(req), actor: req.user._id, action: "SUBSCRIPTION_CANCELED", entityType: "Subscription", entityId: subscription._id, details: { label: subscription.plan } });
     res.json({ subscription, message: "Subscription marked canceled. No external payment service is connected." });
   } catch (error) { next(error); }
 });
