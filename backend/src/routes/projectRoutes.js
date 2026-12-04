@@ -1,0 +1,147 @@
+import { Router } from "express";
+import mongoose from "mongoose";
+import requireAuth from "../middleware/requireAuth.js";
+import requireRole from "../middleware/requireRole.js";
+import User from "../models/User.js";
+import Project from "../models/Project.js";
+import Task from "../models/Task.js";
+
+const router = Router();
+router.use(requireAuth);
+const companyId = (req) => req.user.company?._id;
+const isAdmin = (req) => req.user.role === "COMPANY_ADMIN";
+const isManager = (req) => req.user.role === "PROJECT_MANAGER";
+
+async function canAccessProject(req, projectId) {
+  if (!mongoose.isValidObjectId(projectId) || !companyId(req)) return null;
+  const project = await Project.findOne({ _id: projectId, company: companyId(req) });
+  if (!project) return null;
+  if (isAdmin(req) || (isManager(req) && String(project.manager) === String(req.user._id))) return project;
+  if (req.user.role === "EMPLOYEE") {
+    const assigned = await Task.exists({ project: project._id, company: companyId(req), assignee: req.user._id });
+    if (assigned) return project;
+  }
+  return null;
+}
+
+router.get("/projects", async (req, res, next) => {
+  try {
+    if (!companyId(req)) return res.status(403).json({ message: "A company workspace is required" });
+    let filter = { company: companyId(req) };
+    if (isManager(req)) filter.manager = req.user._id;
+    if (req.user.role === "EMPLOYEE") {
+      const taskProjectIds = await Task.distinct("project", { company: companyId(req), assignee: req.user._id });
+      filter._id = { $in: taskProjectIds };
+    }
+    const projects = await Project.find(filter).populate("manager", "name email").sort({ updatedAt: -1 }).lean();
+    const ids = projects.map((p) => p._id);
+    const counts = await Task.aggregate([
+      { $match: { company: new mongoose.Types.ObjectId(companyId(req)), project: { $in: ids } } },
+      { $group: { _id: { project: "$project", status: "$status" }, count: { $sum: 1 } } }
+    ]);
+    const byProject = {};
+    counts.forEach((item) => { const key = String(item._id.project); byProject[key] ||= {}; byProject[key][item._id.status] = item.count; });
+    res.json({ projects: projects.map((p) => ({ ...p, taskCounts: byProject[String(p._id)] || {} })) });
+  } catch (error) { next(error); }
+});
+
+router.post("/projects", requireRole("COMPANY_ADMIN"), async (req, res, next) => {
+  try {
+    const { name, description = "", managerId, startDate, dueDate } = req.body;
+    if (!name?.trim() || !managerId || !mongoose.isValidObjectId(managerId)) return res.status(400).json({ message: "Project name and a valid Project Manager are required" });
+    const manager = await User.findOne({ _id: managerId, company: companyId(req), role: "PROJECT_MANAGER", isActive: true });
+    if (!manager) return res.status(400).json({ message: "Choose an active Project Manager from your company" });
+    if (startDate && dueDate && new Date(dueDate) < new Date(startDate)) return res.status(400).json({ message: "Due date cannot be before the start date" });
+    const project = await Project.create({ name, description, company: companyId(req), manager: manager._id, createdBy: req.user._id, startDate: startDate || null, dueDate: dueDate || null });
+    res.status(201).json({ project: await project.populate("manager", "name email") });
+  } catch (error) { next(error); }
+});
+
+router.get("/projects/:projectId/tasks", async (req, res, next) => {
+  try {
+    const project = await canAccessProject(req, req.params.projectId);
+    if (!project) return res.status(404).json({ message: "Project not found or access denied" });
+    let filter = { company: companyId(req), project: project._id };
+    if (req.user.role === "EMPLOYEE") filter.assignee = req.user._id;
+    const tasks = await Task.find(filter).populate("assignee", "name email").populate("createdBy", "name").populate("comments.author", "name role").sort({ dueDate: 1, createdAt: -1 });
+    res.json({ project, tasks });
+  } catch (error) { next(error); }
+});
+
+router.post("/projects/:projectId/tasks", requireRole("COMPANY_ADMIN", "PROJECT_MANAGER"), async (req, res, next) => {
+  try {
+    const project = await canAccessProject(req, req.params.projectId);
+    if (!project) return res.status(404).json({ message: "Project not found or access denied" });
+    const { title, description = "", assigneeId, priority = "MEDIUM", dueDate } = req.body;
+    if (!title?.trim() || !assigneeId || !mongoose.isValidObjectId(assigneeId)) return res.status(400).json({ message: "Task title and a valid assignee are required" });
+    if (!["LOW", "MEDIUM", "HIGH", "URGENT"].includes(priority)) return res.status(400).json({ message: "Invalid task priority" });
+    const assignee = await User.findOne({ _id: assigneeId, company: companyId(req), role: "EMPLOYEE", isActive: true });
+    if (!assignee) return res.status(400).json({ message: "Choose an active employee from your company" });
+    const task = await Task.create({ title, description, company: companyId(req), project: project._id, assignee: assignee._id, createdBy: req.user._id, priority, dueDate: dueDate || null });
+    res.status(201).json({ task: await task.populate([{ path: "assignee", select: "name email" }, { path: "createdBy", select: "name" }]) });
+  } catch (error) { next(error); }
+});
+
+router.patch("/tasks/:taskId", async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.taskId)) return res.status(404).json({ message: "Task not found" });
+    const task = await Task.findOne({ _id: req.params.taskId, company: companyId(req) });
+    if (!task) return res.status(404).json({ message: "Task not found" });
+    const project = await Project.findOne({ _id: task.project, company: companyId(req) });
+    const managerAccess = isManager(req) && project && String(project.manager) === String(req.user._id);
+    const adminAccess = isAdmin(req);
+    const assigneeAccess = req.user.role === "EMPLOYEE" && String(task.assignee) === String(req.user._id);
+    if (!adminAccess && !managerAccess && !assigneeAccess) return res.status(403).json({ message: "You cannot update this task" });
+    const allowed = ["TODO", "IN_PROGRESS", "REVIEW", "DONE"];
+    if (req.body.status !== undefined) {
+      if (!allowed.includes(req.body.status)) return res.status(400).json({ message: "Invalid task status" });
+      task.status = req.body.status;
+    }
+    if (adminAccess || managerAccess) {
+      if (req.body.title !== undefined) task.title = req.body.title.trim();
+      if (req.body.description !== undefined) task.description = req.body.description;
+      if (req.body.priority !== undefined) {
+        if (!["LOW", "MEDIUM", "HIGH", "URGENT"].includes(req.body.priority)) return res.status(400).json({ message: "Invalid task priority" });
+        task.priority = req.body.priority;
+      }
+      if (req.body.dueDate !== undefined) task.dueDate = req.body.dueDate || null;
+      if (req.body.assigneeId !== undefined) {
+        if (!mongoose.isValidObjectId(req.body.assigneeId)) return res.status(400).json({ message: "Invalid assignee" });
+        const assignee = await User.findOne({ _id: req.body.assigneeId, company: companyId(req), role: "EMPLOYEE", isActive: true });
+        if (!assignee) return res.status(400).json({ message: "Assignee must be an active employee in this company" });
+        task.assignee = assignee._id;
+      }
+    } else if (Object.keys(req.body).some((key) => key !== "status")) {
+      return res.status(403).json({ message: "Employees can only update task status" });
+    }
+    await task.save();
+    res.json({ task: await task.populate([{ path: "assignee", select: "name email" }, { path: "comments.author", select: "name role" }]) });
+  } catch (error) { next(error); }
+});
+
+router.post("/tasks/:taskId/comments", async (req, res, next) => {
+  try {
+    const body = String(req.body.body || "").trim();
+    if (!body || body.length > 2000) return res.status(400).json({ message: "Comment must contain 1–2000 characters" });
+    const task = await Task.findOne({ _id: req.params.taskId, company: companyId(req) });
+    if (!task) return res.status(404).json({ message: "Task not found" });
+    const project = await Project.findOne({ _id: task.project, company: companyId(req) });
+    const allowed = isAdmin(req) || (isManager(req) && String(project?.manager) === String(req.user._id)) ||
+      (req.user.role === "EMPLOYEE" && String(task.assignee) === String(req.user._id));
+    if (!allowed) return res.status(403).json({ message: "You cannot comment on this task" });
+    task.comments.push({ author: req.user._id, body });
+    await task.save();
+    const updated = await Task.findById(task._id).populate("comments.author", "name role");
+    res.status(201).json({ comments: updated.comments });
+  } catch (error) { next(error); }
+});
+
+router.get("/team-members", requireRole("COMPANY_ADMIN", "PROJECT_MANAGER"), async (req, res, next) => {
+  try {
+    const members = await User.find({ company: companyId(req), role: { $in: ["PROJECT_MANAGER", "EMPLOYEE"] }, isActive: true })
+      .select("name email role").sort({ name: 1 });
+    res.json({ members });
+  } catch (error) { next(error); }
+});
+
+export default router;
