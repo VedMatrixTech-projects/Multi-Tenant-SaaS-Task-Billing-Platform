@@ -125,28 +125,26 @@ This phase creates a secure, single-use invitation URL and displays it to the Co
 Before public deployment, add email verification, password reset, rate limiting, schema validation, audit logs, secure HttpOnly cookie sessions, CSRF protection where applicable, invitation resend/revocation UI, and automated tests. Configure HTTPS and protect the Super Admin seed credentials.
 
 
-## Production deployment
+## Frontend-only demo mode (no backend required)
 
-### Frontend on Netlify
-This repository includes a root `netlify.toml`. Connect the public GitHub repository to Netlify and use:
+The current frontend can run as a browser-only demo using `localStorage`. No Express server, MongoDB database, or `VITE_API_URL` is required for this mode.
+
+### Netlify deployment
 - Production branch: `main`
 - Base directory: `frontend`
 - Build command: `npm run build`
-- Publish directory: `dist` (relative to the frontend base directory)
+- Publish directory: `dist`
 
-Add the following Netlify environment variable before deploying:
-- `VITE_API_URL` = `https://YOUR-BACKEND-HOST/api`
+Connect the public GitHub repository to Netlify and deploy. The application initializes sample data in the browser on first use. Each browser has its own independent demo data. Clearing browser storage or using the Reset demo data action restores the sample workspace.
 
-The frontend is a static React/Vite application. Netlify does **not** host the Express API or MongoDB database. The production API URL must be public HTTPS and reachable from the browser. Vite embeds this variable at build time, so trigger a fresh deploy after changing it.
+### Demo sign-in accounts
+All demo accounts use password `Demo@123`:
+- Company Admin: `admin@demo.com`
+- Project Manager: `manager@demo.com`
+- Employee: `employee@demo.com`
+- Super Admin: `superadmin@demo.com`
 
-### Backend hosting
-Deploy the `backend` directory to a Node.js host (for example Render or Railway), attach a MongoDB database, and configure:
-- `MONGO_URI`: production MongoDB connection string
-- `JWT_SECRET`: long, unique random secret
-- `CLIENT_URL`: exact public Netlify site origin, without a trailing slash (for example `https://your-site.netlify.app`)
-- `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`: secure initial platform administrator credentials
+You can also register a new company workspace from the Create account screen.
 
-Use the host's assigned HTTPS domain as the value of `VITE_API_URL` plus `/api`. Confirm the API health endpoint returns JSON at `https://YOUR-BACKEND-HOST/api/health`. Run the Super Admin seed command once from the backend deployment environment if required by your hosting provider.
-
-### Public access and security
-The GitHub repository and frontend site can be public. Application dashboards and company data remain protected by authentication and tenant-scoped API authorization. Do not put database credentials, JWT secrets, or Super Admin passwords in frontend environment variables or commit them to Git. Keep the backend and database credentials private.
+### Important limitations
+This is a frontend demonstration mode, not production-grade multi-tenant security. Data is stored only in the current browser and is not shared between devices or users. Users can inspect or modify localStorage, passwords are not securely hashed, and there is no server-side authentication, authorization, backup, email delivery, or payment processing. Do not store real customer, employee, billing, or confidential data in this mode. Replace the local adapter with the backend API before using this platform with real tenants.
