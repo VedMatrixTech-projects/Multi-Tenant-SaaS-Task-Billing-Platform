@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ProjectTaskWorkspace from "./ProjectTaskWorkspace.jsx";
+import BillingWorkspace from "./BillingWorkspace.jsx";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
@@ -141,6 +142,8 @@ export default function App() {
           {employees.map((employee) => <tr key={employee._id}><td>{employee.name}</td><td>{employee.email}</td><td><select value={employee.role} onChange={(e) => updateEmployee(employee._id, { role: e.target.value })}><option value="EMPLOYEE">Employee</option><option value="PROJECT_MANAGER">Project Manager</option></select></td><td><span className={employee.isActive ? "status" : "status inactive"}>{employee.isActive ? "Active" : "Inactive"}</span></td><td><button className="text-button" onClick={() => updateEmployee(employee._id, { isActive: !employee.isActive })}>{employee.isActive ? "Deactivate" : "Reactivate"}</button></td></tr>)}
           {employees.length === 0 && <tr><td colSpan="5">No team members yet. Invite your first employee above.</td></tr>}
         </tbody></table></div></>}
+
+        {user.role === "COMPANY_ADMIN" && <BillingWorkspace api={api} />}
 
         {user.role !== "SUPER_ADMIN" && <ProjectTaskWorkspace api={api} user={user} />}
 

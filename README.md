@@ -39,6 +39,26 @@ Company registration, secure login, JWT authentication and private company works
 | POST | /api/tasks/:taskId/attachments | Company Admin, assigned Project Manager, or assigned employee |
 | GET | /api/team-members | Company Admin or Project Manager |
 
+## Phase 4 – Billing, Subscription Plans & Invoicing
+- Company Admins can view Free, Starter and Pro plans with monthly/yearly INR pricing; backend enforcement applies team-member and project caps per plan.
+- Each tenant has its own subscription record and billing period.
+- Selecting a paid plan creates a tenant-scoped invoice and marks the subscription as awaiting payment.
+- Company Admins can create custom invoices with line items, quantities, unit prices, tax percentage and due dates.
+- Invoice history, outstanding totals, payment status, manual payment recording and voiding are supported.
+- Billing endpoints are protected by authentication, Company Admin role checks and company-scoped queries.
+- Payment recording is manual. No payment gateway, automatic recurring collection, tax filing, or automatic renewal is configured.
+
+### Phase 4 API endpoints
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | /api/billing/plans | Signed-in Company Admin |
+| GET | /api/billing/overview | Company Admin, own tenant |
+| PUT | /api/billing/subscription | Company Admin, own tenant |
+| POST | /api/billing/invoices | Company Admin, own tenant |
+| POST | /api/billing/invoices/:id/mark-paid | Company Admin, own tenant |
+| POST | /api/billing/invoices/:id/void | Company Admin, own tenant |
+| POST | /api/billing/subscription/cancel | Company Admin, own tenant |
+
 ## Run locally
 Requirements: Node.js 18+ and MongoDB.
 
