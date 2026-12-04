@@ -5,6 +5,8 @@ import requireRole from "../middleware/requireRole.js";
 import User from "../models/User.js";
 import Project from "../models/Project.js";
 import Task from "../models/Task.js";
+import Subscription from "../models/Subscription.js";
+import { getPlan } from "../config/planCatalog.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -48,6 +50,12 @@ router.get("/projects", async (req, res, next) => {
 router.post("/projects", requireRole("COMPANY_ADMIN"), async (req, res, next) => {
   try {
     const { name, description = "", managerId, startDate, dueDate } = req.body;
+    const subscription = await Subscription.findOne({ company: companyId(req) });
+    const limits = getPlan(subscription?.plan || "FREE");
+    const projectCount = await Project.countDocuments({ company: companyId(req) });
+    if (projectCount >= limits.maxProjects) {
+      return res.status(403).json({ message: limits.name + " plan allows up to " + limits.maxProjects + " projects. Upgrade your plan to create more." });
+    }
     if (!name?.trim() || !managerId || !mongoose.isValidObjectId(managerId)) return res.status(400).json({ message: "Project name and a valid Project Manager are required" });
     const manager = await User.findOne({ _id: managerId, company: companyId(req), role: "PROJECT_MANAGER", isActive: true });
     if (!manager) return res.status(400).json({ message: "Choose an active Project Manager from your company" });
