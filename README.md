@@ -16,6 +16,28 @@ Company registration, secure login, JWT authentication and private company works
 - Super Admin account is created through a local seed script and is not a member of a tenant company.
 - Super Admin can activate/deactivate a company; inactive company users are blocked from tenant endpoints.
 
+## Phase 3 – Project & Task Management
+- Company Admins create projects and assign an active Project Manager from their own company.
+- Project Managers see only projects assigned to them and can create tasks within those projects.
+- Tasks are assigned to active employees in the same company, with descriptions, priority and due dates.
+- Kanban workflow: TODO, IN_PROGRESS, REVIEW and DONE.
+- Employees see only projects/tasks assigned to them and can update their own task status.
+- Company Admins and the assigned Project Manager can manage task details and assignments.
+- Project Managers, assigned employees and Company Admins can add task comments.
+- Project and task queries are tenant-scoped on the server; IDs from another company cannot be used to access records.
+- Project list shows task counts by status for progress tracking.
+
+### Phase 3 API endpoints
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | /api/projects | Signed-in tenant users (role-scoped) |
+| POST | /api/projects | Company Admin |
+| GET | /api/projects/:projectId/tasks | Project Admin/Manager or assigned employee |
+| POST | /api/projects/:projectId/tasks | Company Admin or assigned Project Manager |
+| PATCH | /api/tasks/:taskId | Company Admin, assigned Project Manager, or assigned employee (status only) |
+| POST | /api/tasks/:taskId/comments | Company Admin, assigned Project Manager, or assigned employee |
+| GET | /api/team-members | Company Admin or Project Manager |
+
 ## Run locally
 Requirements: Node.js 18+ and MongoDB.
 
@@ -58,7 +80,7 @@ Open http://localhost:5173.
 ## Role rules
 - SUPER_ADMIN: platform-wide company overview and company activation control.
 - COMPANY_ADMIN: manage members and invitations within their own company.
-- PROJECT_MANAGER: team role reserved for project-management features in the next phase.
+- PROJECT_MANAGER: manages tasks in projects assigned by the Company Admin.
 - EMPLOYEE: basic team member role.
 
 ## Invitation delivery
