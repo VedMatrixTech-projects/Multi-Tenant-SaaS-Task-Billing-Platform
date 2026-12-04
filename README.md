@@ -35,7 +35,8 @@ Company registration, secure login, JWT authentication and private company works
 | GET | /api/projects/:projectId/tasks | Project Admin/Manager or assigned employee |
 | POST | /api/projects/:projectId/tasks | Company Admin or assigned Project Manager |
 | PATCH | /api/tasks/:taskId | Company Admin, assigned Project Manager, or assigned employee (status only) |
-| POST | /api/tasks/:taskId/comments | Company Admin, assigned Project Manager, or assigned employee |\n| POST | /api/tasks/:taskId/attachments | Company Admin, assigned Project Manager, or assigned employee |
+| POST | /api/tasks/:taskId/comments | Company Admin, assigned Project Manager, or assigned employee |
+| POST | /api/tasks/:taskId/attachments | Company Admin, assigned Project Manager, or assigned employee |
 | GET | /api/team-members | Company Admin or Project Manager |
 
 ## Run locally
