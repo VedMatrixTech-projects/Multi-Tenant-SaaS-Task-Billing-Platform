@@ -6,12 +6,12 @@ export default async function requireAuth(req, res, next) {
     const header = req.headers.authorization || "";
     const token = header.startsWith("Bearer ") ? header.slice(7) : null;
     if (!token) return res.status(401).json({ message: "Please log in to continue" });
-    if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET is not configured");
-
     const payload = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(payload.userId).populate("company", "name slug");
-    if (!user) return res.status(401).json({ message: "Account no longer exists" });
-
+    const user = await User.findById(payload.userId).populate("company", "name slug isActive");
+    if (!user || !user.isActive) return res.status(401).json({ message: "Account is unavailable" });
+    if (user.role !== "SUPER_ADMIN" && (!user.company || !user.company.isActive)) {
+      return res.status(403).json({ message: "This company workspace is currently inactive" });
+    }
     req.user = user;
     next();
   } catch (_error) {

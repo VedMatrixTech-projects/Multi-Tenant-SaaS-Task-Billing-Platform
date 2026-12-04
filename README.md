@@ -1,72 +1,68 @@
 # Multi-Tenant SaaS Task & Billing Platform
 
-A beginner-friendly MERN application. Phase 1 establishes company registration, authentication and isolated company workspaces.
+Beginner-friendly MERN application developed in phases.
 
-## Phase 1 features
-- Register a company and its first Company Admin in one flow.
-- Sign in with email and password.
-- Passwords are hashed with bcryptjs; API sessions use JWT.
-- Authenticated users can load their company workspace.
-- Each user belongs to one company. Protected company endpoints derive the tenant from the verified user token, not a client-supplied company ID.
+## Phase 1
+Company registration, secure login, JWT authentication and private company workspaces.
 
-## Project structure
-- backend/ — Express API, MongoDB models, authentication and protected routes.
-- frontend/ — React + Vite registration, login and workspace UI.
-
-## Requirements
-- Node.js 18 or later
-- MongoDB Community Server or MongoDB Atlas
+## Phase 2 – Role-Based Access & Employee Management
+- Super Admin dashboard with company and user totals.
+- Company Admin dashboard with team counts.
+- Employee and Project Manager invitation links (valid for 7 days).
+- Invitation acceptance creates the account with the invited role and company.
+- Company Admin can list team members, change employee/project-manager roles, deactivate and reactivate accounts.
+- API role middleware protects privileged endpoints.
+- Every company employee query is scoped by the authenticated user's company ID.
+- Super Admin account is created through a local seed script and is not a member of a tenant company.
+- Super Admin can activate/deactivate a company; inactive company users are blocked from tenant endpoints.
 
 ## Run locally
+Requirements: Node.js 18+ and MongoDB.
 
-### 1. Configure the backend
-Open a terminal in the project folder:
+### Backend
 ```bash
 cd backend
 npm install
 ```
-Copy `.env.example` to `.env` and set your MongoDB connection string and a long random JWT secret.
+Copy `.env.example` to `.env`. Set MONGO_URI, a long random JWT_SECRET, and the SUPER_ADMIN_NAME, SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD values.
 ```bash
+npm run create-super-admin
 npm run dev
 ```
-The API runs at http://localhost:5000.
+The API runs on http://localhost:5000.
 
-### 2. Configure the frontend
-Open a second terminal:
+### Frontend
+In a second terminal:
 ```bash
 cd frontend
 npm install
-```
-Copy `.env.example` to `.env` if your API is not at the default URL.
-```bash
 npm run dev
 ```
-Open the local URL printed by Vite (normally http://localhost:5173).
+Open http://localhost:5173.
 
-## API endpoints
-| Method | Endpoint | Access | Purpose |
-|---|---|---|---|
-| GET | /api/health | Public | API health check |
-| POST | /api/auth/register | Public | Create company and first admin |
-| POST | /api/auth/login | Public | Authenticate |
-| GET | /api/auth/me | Bearer token | Get current user |
-| GET | /api/company/workspace | Bearer token | Load current user's company workspace |
+## Main API endpoints
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | /api/auth/register | Public company signup |
+| POST | /api/auth/login | Public |
+| GET | /api/auth/me | Signed in |
+| POST | /api/auth/accept-invitation | Public invitation token |
+| GET | /api/company/dashboard | Company Admin |
+| GET | /api/company/employees | Company Admin |
+| POST | /api/company/invitations | Company Admin |
+| PATCH | /api/company/employees/:id | Company Admin, own tenant only |
+| DELETE | /api/company/invitations/:id | Company Admin, own tenant only |
+| GET | /api/super-admin/dashboard | Super Admin |
+| PATCH | /api/super-admin/companies/:id/status | Super Admin |
 
-Registration JSON:
-```json
-{
-  "name": "Alex Johnson",
-  "email": "alex@example.com",
-  "password": "password123",
-  "companyName": "Acme Studio"
-}
-```
+## Role rules
+- SUPER_ADMIN: platform-wide company overview and company activation control.
+- COMPANY_ADMIN: manage members and invitations within their own company.
+- PROJECT_MANAGER: team role reserved for project-management features in the next phase.
+- EMPLOYEE: basic team member role.
 
-## Beginner notes
-1. A Company document represents one tenant (one customer organization).
-2. The User document contains a reference to its Company.
-3. The requireAuth middleware verifies the JWT and loads the user's company.
-4. Company routes use that authenticated company reference. Later tenant-owned collections (projects, tasks, invoices) should also store a company reference and always query by it.
+## Invitation delivery
+This phase creates a secure, single-use invitation URL and displays it to the Company Admin to copy and share. No email provider is connected yet. Add email delivery before production use.
 
-## Current scope and next phase
-Phase 1 creates only the initial Company Admin. Employee invitations, additional roles, projects, tasks, billing, email verification, password reset, production cookie-based sessions, rate limiting and automated tests are future work. Before production, use HTTPS, secure HttpOnly cookies or another carefully reviewed token-storage approach, rate limiting, input validation and a managed secret store.
+## Important production hardening
+Before public deployment, add email verification, password reset, rate limiting, schema validation, audit logs, secure HttpOnly cookie sessions, CSRF protection where applicable, invitation resend/revocation UI, and automated tests. Configure HTTPS and protect the Super Admin seed credentials.
