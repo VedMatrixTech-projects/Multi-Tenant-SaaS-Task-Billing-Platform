@@ -119,6 +119,28 @@ router.patch("/tasks/:taskId", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.post("/tasks/:taskId/attachments", async (req, res, next) => {
+  try {
+    const name = String(req.body.name || "").trim();
+    const rawUrl = String(req.body.url || "").trim();
+    let parsed;
+    try { parsed = new URL(rawUrl); } catch { return res.status(400).json({ message: "Enter a valid attachment URL" }); }
+    if (!name || name.length > 120 || !["http:", "https:"].includes(parsed.protocol)) {
+      return res.status(400).json({ message: "Attachment name and a valid HTTP(S) URL are required" });
+    }
+    const task = await Task.findOne({ _id: req.params.taskId, company: companyId(req) });
+    if (!task) return res.status(404).json({ message: "Task not found" });
+    const project = await Project.findOne({ _id: task.project, company: companyId(req) });
+    const allowed = isAdmin(req) || (isManager(req) && String(project?.manager) === String(req.user._id)) ||
+      (req.user.role === "EMPLOYEE" && String(task.assignee) === String(req.user._id));
+    if (!allowed) return res.status(403).json({ message: "You cannot attach files to this task" });
+    task.attachments.push({ name, url: parsed.toString(), addedBy: req.user._id });
+    await task.save();
+    const updated = await Task.findById(task._id).populate("attachments.addedBy", "name");
+    res.status(201).json({ attachments: updated.attachments });
+  } catch (error) { next(error); }
+});
+
 router.post("/tasks/:taskId/comments", async (req, res, next) => {
   try {
     const body = String(req.body.body || "").trim();
