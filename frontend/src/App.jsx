@@ -19,7 +19,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [inviteUrl, setInviteUrl] = useState("");
 
-  async function api(path, options = {}) {\n    return localApi(path, options);\n  }
+  async function api(path, options = {}) {
+    return localApi(path, options);
+  }
 
   async function loadDashboard(currentUser = user) {
     if (!currentUser) return;
@@ -158,7 +160,8 @@ export default function App() {
     <section className="hero-panel"><div className="brand brand-white"><span className="brand-mark">T</span> TaskFlow</div><div className="hero-copy"><div className="eyebrow eyebrow-light">MULTI-TENANT WORK MANAGEMENT</div><h1>Bring your entire team together.</h1><p>Secure company workspaces, team roles and employee collaboration in one simple platform.</p><div className="hero-points"><span>✓ Separate company workspaces</span><span>✓ Role-based access</span><span>✓ Simple team invitations</span></div></div><div className="hero-footer">Multi-Tenant SaaS Task &amp; Billing Platform</div></section>
     <section className="form-panel"><div className="form-wrap"><div className="eyebrow">GET STARTED</div>{error && <div className="error-message">{error}</div>}<h2>{mode === "accept" ? "Join your team" : mode === "register" ? "Create your workspace" : "Welcome back"}</h2><p className="muted">{mode === "accept" ? "Finish setting up your invited employee account." : "Sign in or register your company to continue. This demo saves data in this browser only."}</p>
       {mode !== "accept" && <div className="tabs"><button className={mode === "register" ? "tab active" : "tab"} onClick={() => {setMode("register");setError("");}}>Create account</button><button className={mode === "login" ? "tab active" : "tab"} onClick={() => {setMode("login");setError("");}}>Sign in</button></div>}
-      {mode === "login" && <div className="demo-credentials"><strong>Demo accounts · Password: Demo@123</strong><span>Company Admin: admin@demo.com</span><span>Project Manager: manager@demo.com</span><span>Employee: employee@demo.com</span><span>Super Admin: superadmin@demo.com</span><button type="button" className="text-button" onClick={resetLocalDemo}>Reset demo data</button></div>}\n      <form onSubmit={submitAuth}>
+      {mode === "login" && <div className="demo-credentials"><strong>Demo accounts · Password: Demo@123</strong><span>Company Admin: admin@demo.com</span><span>Project Manager: manager@demo.com</span><span>Employee: employee@demo.com</span><span>Super Admin: superadmin@demo.com</span><button type="button" className="text-button" onClick={resetLocalDemo}>Reset demo data</button></div>}
+      <form onSubmit={submitAuth}>
         {mode === "register" && <><label>Full name<input name="name" value={form.name} onChange={change} required placeholder="Your full name" /></label><label>Company name<input name="companyName" value={form.companyName} onChange={change} required placeholder="Your company" /></label></>}
         {mode === "accept" && <label>Your name<input name="name" value={form.name} onChange={change} required placeholder="Your full name" /></label>}
         {mode !== "accept" && <label>Work email<input type="email" name="email" value={form.email} onChange={change} required placeholder="you@company.com" /></label>}
