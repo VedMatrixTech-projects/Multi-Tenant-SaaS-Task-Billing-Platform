@@ -59,6 +59,20 @@ Company registration, secure login, JWT authentication and private company works
 | POST | /api/billing/invoices/:id/void | Company Admin, own tenant |
 | POST | /api/billing/subscription/cancel | Company Admin, own tenant |
 
+## Phase 5 – Notifications & Audit Logs
+- Tenant-scoped in-app notifications for project assignment, task assignment, task updates and comments.
+- Users can view unread counts, refresh notifications, mark individual notifications read or mark all as read.
+- Company Admins can review a tenant-scoped audit trail for invitations, member changes, project/task actions, subscription changes and invoice actions.
+- Notification and audit records are isolated by company and recipient; audit history is read-only through the API.
+
+### Phase 5 API endpoints
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | /api/notifications | Signed-in tenant user, own notifications |
+| PATCH | /api/notifications/:id/read | Signed-in user, own notification |
+| POST | /api/notifications/read-all | Signed-in user, own notifications |
+| GET | /api/audit | Company Admin, own company |
+
 ## Run locally
 Requirements: Node.js 18+ and MongoDB.
 
