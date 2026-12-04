@@ -114,7 +114,8 @@ export default function App() {
   if (token && user) {
     return <main className="app-shell">
       <header className="topbar"><div className="brand"><span className="brand-mark">T</span> TaskFlow</div><div className="top-actions"><span className="role-pill">{user.role.replace("_", " ")}</span><button className="button button-light" onClick={logout}>Log out</button></div></header>
-      <section className="workspace">\n        {user.role !== "SUPER_ADMIN" && <ActivityCenter api={api} isAdmin={user.role === "COMPANY_ADMIN"} />}
+      <section className="workspace">
+        {user.role !== "SUPER_ADMIN" && <ActivityCenter api={api} isAdmin={user.role === "COMPANY_ADMIN"} />}
         <div className="eyebrow">{user.role === "SUPER_ADMIN" ? "PLATFORM CONTROL CENTER" : "COMPANY WORKSPACE"}</div>
         <h1>{user.role === "SUPER_ADMIN" ? "Platform overview" : "Welcome, " + user.name.split(" ")[0] + "."}</h1>
         <p className="muted">{user.role === "SUPER_ADMIN" ? "Monitor all customer organizations from one place." : user.company?.name || "Your team workspace"}</p>
