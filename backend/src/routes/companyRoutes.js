@@ -4,6 +4,8 @@ import requireRole from "../middleware/requireRole.js";
 import User from "../models/User.js";
 import Invitation from "../models/Invitation.js";
 import crypto from "crypto";
+import Subscription from "../models/Subscription.js";
+import { getPlan } from "../config/planCatalog.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -41,6 +43,15 @@ router.post("/invitations", requireRole("COMPANY_ADMIN"), async (req, res, next)
     const role = req.body.role === "PROJECT_MANAGER" ? "PROJECT_MANAGER" : "EMPLOYEE";
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ message: "Enter a valid email address" });
     if (await User.exists({ email })) return res.status(409).json({ message: "This email already has an account" });
+    const subscription = await Subscription.findOne({ company: req.user.company._id });
+    const limits = getPlan(subscription?.plan || "FREE");
+    const [activeMembers, pendingInvites] = await Promise.all([
+      User.countDocuments({ company: req.user.company._id, role: { $in: ["PROJECT_MANAGER", "EMPLOYEE"] }, isActive: true }),
+      Invitation.countDocuments({ company: req.user.company._id, acceptedAt: null, expiresAt: { $gt: new Date() } })
+    ]);
+    if (activeMembers + pendingInvites >= limits.maxMembers) {
+      return res.status(403).json({ message: limits.name + " plan allows up to " + limits.maxMembers + " team members. Upgrade your plan to invite more." });
+    }
     const rawToken = crypto.randomBytes(32).toString("hex");
     const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
     await Invitation.create({ email, role, company: req.user.company._id, tokenHash,
