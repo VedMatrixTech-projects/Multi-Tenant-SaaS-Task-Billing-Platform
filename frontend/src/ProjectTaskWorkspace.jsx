@@ -60,7 +60,16 @@ export default function ProjectTaskWorkspace({ api, user }) {
     try { await api("/tasks/" + taskId, { method: "PATCH", body: JSON.stringify({ status }) }); await loadTasks(); await loadProjects(); }
     catch (e) { setError(e.message); }
   }
-  async function addAttachment(taskId) {\n    const url = (attachmentDrafts[taskId] || "").trim();\n    if (!url) return;\n    try {\n      await api("/tasks/" + taskId + "/attachments", { method: "POST", body: JSON.stringify({ name: url.split("/").pop().slice(0, 120) || "Attachment", url }) });\n      setAttachmentDrafts((old) => ({ ...old, [taskId]: "" })); await loadTasks();\n    } catch (e) { setError(e.message); }\n  }\n\n  async function addComment(taskId) {
+  async function addAttachment(taskId) {
+    const url = (attachmentDrafts[taskId] || "").trim();
+    if (!url) return;
+    try {
+      await api("/tasks/" + taskId + "/attachments", { method: "POST", body: JSON.stringify({ name: url.split("/").pop().slice(0, 120) || "Attachment", url }) });
+      setAttachmentDrafts((old) => ({ ...old, [taskId]: "" })); await loadTasks();
+    } catch (e) { setError(e.message); }
+  }
+
+  async function addComment(taskId) {
     const body = (commentDrafts[taskId] || "").trim();
     if (!body) return;
     try {
