@@ -123,3 +123,30 @@ This phase creates a secure, single-use invitation URL and displays it to the Co
 
 ## Important production hardening
 Before public deployment, add email verification, password reset, rate limiting, schema validation, audit logs, secure HttpOnly cookie sessions, CSRF protection where applicable, invitation resend/revocation UI, and automated tests. Configure HTTPS and protect the Super Admin seed credentials.
+
+
+## Production deployment
+
+### Frontend on Netlify
+This repository includes a root `netlify.toml`. Connect the public GitHub repository to Netlify and use:
+- Production branch: `main`
+- Base directory: `frontend`
+- Build command: `npm run build`
+- Publish directory: `dist` (relative to the frontend base directory)
+
+Add the following Netlify environment variable before deploying:
+- `VITE_API_URL` = `https://YOUR-BACKEND-HOST/api`
+
+The frontend is a static React/Vite application. Netlify does **not** host the Express API or MongoDB database. The production API URL must be public HTTPS and reachable from the browser. Vite embeds this variable at build time, so trigger a fresh deploy after changing it.
+
+### Backend hosting
+Deploy the `backend` directory to a Node.js host (for example Render or Railway), attach a MongoDB database, and configure:
+- `MONGO_URI`: production MongoDB connection string
+- `JWT_SECRET`: long, unique random secret
+- `CLIENT_URL`: exact public Netlify site origin, without a trailing slash (for example `https://your-site.netlify.app`)
+- `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`: secure initial platform administrator credentials
+
+Use the host's assigned HTTPS domain as the value of `VITE_API_URL` plus `/api`. Confirm the API health endpoint returns JSON at `https://YOUR-BACKEND-HOST/api/health`. Run the Super Admin seed command once from the backend deployment environment if required by your hosting provider.
+
+### Public access and security
+The GitHub repository and frontend site can be public. Application dashboards and company data remain protected by authentication and tenant-scoped API authorization. Do not put database credentials, JWT secrets, or Super Admin passwords in frontend environment variables or commit them to Git. Keep the backend and database credentials private.
