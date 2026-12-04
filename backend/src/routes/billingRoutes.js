@@ -5,15 +5,11 @@ import requireAuth from "../middleware/requireAuth.js";
 import requireRole from "../middleware/requireRole.js";
 import Subscription from "../models/Subscription.js";
 import Invoice from "../models/Invoice.js";
+import { plans } from "../config/planCatalog.js";
 
 const router = Router();
 router.use(requireAuth, requireRole("COMPANY_ADMIN"));
 const companyId = (req) => req.user.company?._id;
-const plans = [
-  { id: "FREE", name: "Free", monthlyPrice: 0, yearlyPrice: 0, maxMembers: 3, maxProjects: 2, features: ["Basic task management", "Up to 3 team members", "Up to 2 projects"] },
-  { id: "STARTER", name: "Starter", monthlyPrice: 999, yearlyPrice: 9990, maxMembers: 15, maxProjects: 20, features: ["Everything in Free", "Up to 15 team members", "Up to 20 projects", "Email support"] },
-  { id: "PRO", name: "Pro", monthlyPrice: 2499, yearlyPrice: 24990, maxMembers: 100, maxProjects: 100, features: ["Everything in Starter", "Up to 100 team members", "Up to 100 projects", "Priority support"] }
-];
 const money = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const nextPeriod = (cycle) => { const date = new Date(); date.setMonth(date.getMonth() + (cycle === "YEARLY" ? 12 : 1)); return date; };
 const invoiceNo = () => "VMX-" + new Date().getFullYear() + "-" + crypto.randomBytes(4).toString("hex").toUpperCase();
