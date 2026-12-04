@@ -40,7 +40,7 @@ Company registration, secure login, JWT authentication and private company works
 | GET | /api/team-members | Company Admin or Project Manager |
 
 ## Phase 4 – Billing, Subscription Plans & Invoicing
-- Company Admins can view Free, Starter and Pro plans with monthly/yearly INR pricing.
+- Company Admins can view Free, Starter and Pro plans with monthly/yearly INR pricing; backend enforcement applies team-member and project caps per plan.
 - Each tenant has its own subscription record and billing period.
 - Selecting a paid plan creates a tenant-scoped invoice and marks the subscription as awaiting payment.
 - Company Admins can create custom invoices with line items, quantities, unit prices, tax percentage and due dates.
