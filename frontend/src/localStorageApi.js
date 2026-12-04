@@ -145,7 +145,7 @@ export async function localApi(path, options = {}) {
   }
 
   const user = requireUser(data);
-  const companyId = tenantId(user);
+  const companyId = user.company?._id || user.company || null;
   if (route === "/company/workspace") return { company: user.company, member: { id: user._id, name: user.name, email: user.email, role: user.role }, message: "Welcome to your local workspace" };
   if (route === "/company/dashboard") {
     requireAdmin(user);
