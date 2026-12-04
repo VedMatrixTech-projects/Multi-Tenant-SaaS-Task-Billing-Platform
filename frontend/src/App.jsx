@@ -3,11 +3,12 @@ import ProjectTaskWorkspace from "./ProjectTaskWorkspace.jsx";
 import BillingWorkspace from "./BillingWorkspace.jsx";
 import ActivityCenter from "./ActivityCenter.jsx";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+const API = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:5000/api" : "")).replace(/\/+$/, "");
 
 export default function App() {
   const [token, setToken] = useState(localStorage.getItem("token") || "");
   const [user, setUser] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(Boolean(token));
   const [mode, setMode] = useState(new URLSearchParams(window.location.search).has("token") ? "accept" : "register");
   const [form, setForm] = useState({ name: "", companyName: "", email: "", password: "", role: "EMPLOYEE" });
   const [data, setData] = useState(null);
@@ -18,12 +19,23 @@ export default function App() {
   const [inviteUrl, setInviteUrl] = useState("");
 
   async function api(path, options = {}) {
-    const response = await fetch(API + path, {
-      ...options,
-      headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}), ...options.headers }
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.message || "Request failed");
+    if (!API) {
+      throw new Error("The API server is not configured. In Netlify, set VITE_API_URL to your deployed backend URL ending in /api, then redeploy the site.");
+    }
+    let response;
+    try {
+      response = await fetch(API + path, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}), ...options.headers }
+      });
+    } catch {
+      throw new Error("Cannot reach the API server. Check that your backend is deployed, its URL is correct, and its CORS CLIENT_URL allows this website.");
+    }
+    const raw = await response.text();
+    let result = {};
+    try { result = raw ? JSON.parse(raw) : {}; }
+    catch { result = { message: "The API returned an invalid response. Check the backend deployment and API URL." }; }
+    if (!response.ok) throw new Error(result.message || "Request failed (" + response.status + ")");
     return result;
   }
 
@@ -43,11 +55,15 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) { setCheckingSession(false); return; }
+    setCheckingSession(true);
     api("/auth/me").then(({ user: currentUser }) => {
       setUser(currentUser);
       return loadDashboard(currentUser);
-    }).catch(() => logout());
+    }).catch((err) => {
+      logout();
+      setError(err.message);
+    }).finally(() => setCheckingSession(false));
   }, [token]);
 
   function change(event) {
@@ -111,6 +127,8 @@ export default function App() {
     } catch (err) { setError(err.message); }
   }
 
+  if (checkingSession) return <main className="session-loading"><div className="brand"><span className="brand-mark">T</span> TaskFlow</div><p>Restoring your secure workspace…</p></main>;
+
   if (token && user) {
     return <main className="app-shell">
       <header className="topbar"><div className="brand"><span className="brand-mark">T</span> TaskFlow</div><div className="top-actions"><span className="role-pill">{user.role.replace("_", " ")}</span><button className="button button-light" onClick={logout}>Log out</button></div></header>
@@ -156,7 +174,7 @@ export default function App() {
 
   return <main className="auth-layout">
     <section className="hero-panel"><div className="brand brand-white"><span className="brand-mark">T</span> TaskFlow</div><div className="hero-copy"><div className="eyebrow eyebrow-light">MULTI-TENANT WORK MANAGEMENT</div><h1>Bring your entire team together.</h1><p>Secure company workspaces, team roles and employee collaboration in one simple platform.</p><div className="hero-points"><span>✓ Separate company workspaces</span><span>✓ Role-based access</span><span>✓ Simple team invitations</span></div></div><div className="hero-footer">Multi-Tenant SaaS Task &amp; Billing Platform</div></section>
-    <section className="form-panel"><div className="form-wrap"><div className="eyebrow">GET STARTED</div><h2>{mode === "accept" ? "Join your team" : mode === "register" ? "Create your workspace" : "Welcome back"}</h2><p className="muted">{mode === "accept" ? "Finish setting up your invited employee account." : "Sign in or register your company to continue."}</p>
+    <section className="form-panel"><div className="form-wrap"><div className="eyebrow">GET STARTED</div>{!API && <div className="error-message">Production API is not configured. Add VITE_API_URL in Netlify environment variables (your deployed backend URL ending in /api), then trigger a new deploy.</div>}{error && <div className="error-message">{error}</div>}<h2>{mode === "accept" ? "Join your team" : mode === "register" ? "Create your workspace" : "Welcome back"}</h2><p className="muted">{mode === "accept" ? "Finish setting up your invited employee account." : "Sign in or register your company to continue."}</p>
       {mode !== "accept" && <div className="tabs"><button className={mode === "register" ? "tab active" : "tab"} onClick={() => {setMode("register");setError("");}}>Create account</button><button className={mode === "login" ? "tab active" : "tab"} onClick={() => {setMode("login");setError("");}}>Sign in</button></div>}
       <form onSubmit={submitAuth}>
         {mode === "register" && <><label>Full name<input name="name" value={form.name} onChange={change} required placeholder="Your full name" /></label><label>Company name<input name="companyName" value={form.companyName} onChange={change} required placeholder="Your company" /></label></>}
