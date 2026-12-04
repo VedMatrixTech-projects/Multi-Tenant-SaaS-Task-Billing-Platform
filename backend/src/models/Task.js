@@ -5,6 +5,12 @@ const commentSchema = new mongoose.Schema({
   body: { type: String, required: true, trim: true, maxlength: 2000 }
 }, { timestamps: true });
 
+const attachmentSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true, maxlength: 120 },
+  url: { type: String, required: true },
+  addedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }
+}, { timestamps: true });
+
 const taskSchema = new mongoose.Schema({
   title: { type: String, required: true, trim: true, maxlength: 160 },
   description: { type: String, trim: true, maxlength: 4000, default: "" },
@@ -15,7 +21,8 @@ const taskSchema = new mongoose.Schema({
   status: { type: String, enum: ["TODO", "IN_PROGRESS", "REVIEW", "DONE"], default: "TODO" },
   priority: { type: String, enum: ["LOW", "MEDIUM", "HIGH", "URGENT"], default: "MEDIUM" },
   dueDate: { type: Date, default: null },
-  comments: [commentSchema]
+  comments: [commentSchema],
+  attachments: [attachmentSchema]
 }, { timestamps: true });
 
 taskSchema.index({ company: 1, project: 1, status: 1 });
