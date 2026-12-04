@@ -62,7 +62,7 @@ router.post("/projects", requireRole("COMPANY_ADMIN"), async (req, res, next) =>
     if (!manager) return res.status(400).json({ message: "Choose an active Project Manager from your company" });
     if (startDate && dueDate && new Date(dueDate) < new Date(startDate)) return res.status(400).json({ message: "Due date cannot be before the start date" });
     const project = await Project.create({ name, description, company: companyId(req), manager: manager._id, createdBy: req.user._id, startDate: startDate || null, dueDate: dueDate || null });
-    await Promise.all([notifyUsers({ company: companyId(req), recipients: [manager._id], actor: req.user._id, type: "PROJECT_CREATED", title: "New project assigned", message: "You are the project manager for " + project.name, link: "/projects" }), audit({ company: companyId(req), actor: req.user._id, action: "PROJECT_CREATED", entityType: "Project", entityId: project._id, details: { label: project.name } })]);
+    await Promise.all([notifyUsers({ company: companyId(req), recipients: [manager._id], actor: req.user._id, type: "PROJECT_CREATED", title: "New project assigned", message: "You are the project manager for " + project.name }), audit({ company: companyId(req), actor: req.user._id, action: "PROJECT_CREATED", entityType: "Project", entityId: project._id, details: { label: project.name } })]);
     res.status(201).json({ project: await project.populate("manager", "name email") });
   } catch (error) { next(error); }
 });
@@ -152,6 +152,7 @@ router.post("/tasks/:taskId/attachments", async (req, res, next) => {
     task.attachments.push({ name, url: parsed.toString(), addedBy: req.user._id });
     await task.save();
     const updated = await Task.findById(task._id).populate("attachments.addedBy", "name");
+    await audit({ company: companyId(req), actor: req.user._id, action: "TASK_ATTACHMENT_ADDED", entityType: "Task", entityId: task._id, details: { label: task.title, attachmentName: name } });
     res.status(201).json({ attachments: updated.attachments });
   } catch (error) { next(error); }
 });
