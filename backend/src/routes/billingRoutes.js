@@ -43,6 +43,8 @@ router.put("/subscription", async (req, res, next) => {
     const cycle = req.body.billingCycle === "YEARLY" ? "YEARLY" : "MONTHLY";
     if (!plan) return res.status(400).json({ message: "Choose a valid subscription plan" });
     const subscription = await getOrCreateSubscription(companyId(req));
+    const pendingPlanInvoice = await Invoice.exists({ company: companyId(req), subscription: subscription._id, status: "ISSUED" });
+    if (pendingPlanInvoice) return res.status(409).json({ message: "Please settle or void the outstanding subscription invoice before changing plans" });
     if (subscription.plan === plan.id && subscription.billingCycle === cycle && subscription.status !== "CANCELED") {
       return res.status(409).json({ message: "This plan and billing cycle are already selected" });
     }
@@ -106,7 +108,11 @@ router.post("/invoices/:id/mark-paid", async (req, res, next) => {
     invoice.paidAt = new Date();
     await invoice.save();
     if (invoice.subscription) {
-      await Subscription.updateOne({ _id: invoice.subscription, company: companyId(req) }, { $set: { status: "ACTIVE" } });
+      const currentSubscription = await Subscription.findOne({ _id: invoice.subscription, company: companyId(req) });
+      if (currentSubscription && String(currentSubscription._id) === String(invoice.subscription)) {
+        currentSubscription.status = "ACTIVE";
+        await currentSubscription.save();
+      }
     }
     res.json({ invoice, message: "Payment recorded manually. Verify receipt outside the platform before using this action." });
   } catch (error) { next(error); }
@@ -115,7 +121,7 @@ router.post("/invoices/:id/mark-paid", async (req, res, next) => {
 router.post("/invoices/:id/void", async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Invoice not found" });
-    const invoice = await Invoice.findOne({ _id: req.params.id, company: companyId(req.user) });
+    const invoice = await Invoice.findOne({ _id: req.params.id, company: companyId(req) });
     if (!invoice) return res.status(404).json({ message: "Invoice not found" });
     if (invoice.status !== "ISSUED") return res.status(409).json({ message: "Only issued invoices can be voided" });
     invoice.status = "VOID";
