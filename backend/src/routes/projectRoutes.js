@@ -7,6 +7,7 @@ import Project from "../models/Project.js";
 import Task from "../models/Task.js";
 import Subscription from "../models/Subscription.js";
 import { getPlan } from "../config/planCatalog.js";
+import { notifyUsers, audit } from "../services/activity.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -61,6 +62,7 @@ router.post("/projects", requireRole("COMPANY_ADMIN"), async (req, res, next) =>
     if (!manager) return res.status(400).json({ message: "Choose an active Project Manager from your company" });
     if (startDate && dueDate && new Date(dueDate) < new Date(startDate)) return res.status(400).json({ message: "Due date cannot be before the start date" });
     const project = await Project.create({ name, description, company: companyId(req), manager: manager._id, createdBy: req.user._id, startDate: startDate || null, dueDate: dueDate || null });
+    await Promise.all([notifyUsers({ company: companyId(req), recipients: [manager._id], actor: req.user._id, type: "PROJECT_CREATED", title: "New project assigned", message: "You are the project manager for " + project.name }), audit({ company: companyId(req), actor: req.user._id, action: "PROJECT_CREATED", entityType: "Project", entityId: project._id, details: { label: project.name } })]);
     res.status(201).json({ project: await project.populate("manager", "name email") });
   } catch (error) { next(error); }
 });
@@ -86,6 +88,7 @@ router.post("/projects/:projectId/tasks", requireRole("COMPANY_ADMIN", "PROJECT_
     const assignee = await User.findOne({ _id: assigneeId, company: companyId(req), role: "EMPLOYEE", isActive: true });
     if (!assignee) return res.status(400).json({ message: "Choose an active employee from your company" });
     const task = await Task.create({ title, description, company: companyId(req), project: project._id, assignee: assignee._id, createdBy: req.user._id, priority, dueDate: dueDate || null });
+    await Promise.all([notifyUsers({ company: companyId(req), recipients: [assignee._id], actor: req.user._id, type: "TASK_ASSIGNED", title: "New task assigned", message: "You were assigned: " + task.title }), audit({ company: companyId(req), actor: req.user._id, action: "TASK_CREATED", entityType: "Task", entityId: task._id, details: { label: task.title, project: project.name } })]);
     res.status(201).json({ task: await task.populate([{ path: "assignee", select: "name email" }, { path: "createdBy", select: "name" }]) });
   } catch (error) { next(error); }
 });
@@ -95,6 +98,8 @@ router.patch("/tasks/:taskId", async (req, res, next) => {
     if (!mongoose.isValidObjectId(req.params.taskId)) return res.status(404).json({ message: "Task not found" });
     const task = await Task.findOne({ _id: req.params.taskId, company: companyId(req) });
     if (!task) return res.status(404).json({ message: "Task not found" });
+    const previousStatus = task.status;
+    const previousAssignee = String(task.assignee);
     const project = await Project.findOne({ _id: task.project, company: companyId(req) });
     const managerAccess = isManager(req) && project && String(project.manager) === String(req.user._id);
     const adminAccess = isAdmin(req);
@@ -123,6 +128,8 @@ router.patch("/tasks/:taskId", async (req, res, next) => {
       return res.status(403).json({ message: "Employees can only update task status" });
     }
     await task.save();
+    const recipients = [task.assignee, task.createdBy];
+    await Promise.all([notifyUsers({ company: companyId(req), recipients, actor: req.user._id, type: "TASK_UPDATED", title: "Task updated", message: task.title + (previousStatus !== task.status ? " moved to " + task.status.replace("_", " ") : previousAssignee !== String(task.assignee) ? " was reassigned" : " details changed") }), audit({ company: companyId(req), actor: req.user._id, action: "TASK_UPDATED", entityType: "Task", entityId: task._id, details: { label: task.title, fromStatus: previousStatus, toStatus: task.status } })]);
     res.json({ task: await task.populate([{ path: "assignee", select: "name email" }, { path: "comments.author", select: "name role" }]) });
   } catch (error) { next(error); }
 });
@@ -145,6 +152,7 @@ router.post("/tasks/:taskId/attachments", async (req, res, next) => {
     task.attachments.push({ name, url: parsed.toString(), addedBy: req.user._id });
     await task.save();
     const updated = await Task.findById(task._id).populate("attachments.addedBy", "name");
+    await audit({ company: companyId(req), actor: req.user._id, action: "TASK_ATTACHMENT_ADDED", entityType: "Task", entityId: task._id, details: { label: task.title, attachmentName: name } });
     res.status(201).json({ attachments: updated.attachments });
   } catch (error) { next(error); }
 });
@@ -161,6 +169,7 @@ router.post("/tasks/:taskId/comments", async (req, res, next) => {
     if (!allowed) return res.status(403).json({ message: "You cannot comment on this task" });
     task.comments.push({ author: req.user._id, body });
     await task.save();
+    await Promise.all([notifyUsers({ company: companyId(req), recipients: [task.assignee, task.createdBy], actor: req.user._id, type: "TASK_COMMENT", title: "New task comment", message: "A comment was added to " + task.title }), audit({ company: companyId(req), actor: req.user._id, action: "TASK_COMMENTED", entityType: "Task", entityId: task._id, details: { label: task.title } })]);
     const updated = await Task.findById(task._id).populate("comments.author", "name role");
     res.status(201).json({ comments: updated.comments });
   } catch (error) { next(error); }
