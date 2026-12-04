@@ -185,7 +185,7 @@ export async function localApi(path, options = {}) {
       c.isActive = Boolean(body.isActive); save(data); return { company: c };
     }
   }
-  if (route === "/projects") {
+  if (route === "/projects" && method === "GET") {
     const projects = data.projects.filter((p) => p.company === companyId && (user.role === "COMPANY_ADMIN" || (user.role === "PROJECT_MANAGER" ? p.manager === user._id : data.tasks.some((t) => t.project === p._id && t.assignee === user._id))));
     return { projects: projects.map((p) => projectView(data, p)) };
   }
