@@ -88,7 +88,7 @@ router.post("/projects/:projectId/tasks", requireRole("COMPANY_ADMIN", "PROJECT_
     const assignee = await User.findOne({ _id: assigneeId, company: companyId(req), role: "EMPLOYEE", isActive: true });
     if (!assignee) return res.status(400).json({ message: "Choose an active employee from your company" });
     const task = await Task.create({ title, description, company: companyId(req), project: project._id, assignee: assignee._id, createdBy: req.user._id, priority, dueDate: dueDate || null });
-    await Promise.all([notifyUsers({ company: companyId(req), recipients: [assignee._id], actor: req.user._id, type: "TASK_ASSIGNED", title: "New task assigned", message: "You were assigned: " + task.title, link: "/projects" }), audit({ company: companyId(req), actor: req.user._id, action: "TASK_CREATED", entityType: "Task", entityId: task._id, details: { label: task.title, project: project.name } })]);
+    await Promise.all([notifyUsers({ company: companyId(req), recipients: [assignee._id], actor: req.user._id, type: "TASK_ASSIGNED", title: "New task assigned", message: "You were assigned: " + task.title }), audit({ company: companyId(req), actor: req.user._id, action: "TASK_CREATED", entityType: "Task", entityId: task._id, details: { label: task.title, project: project.name } })]);
     res.status(201).json({ task: await task.populate([{ path: "assignee", select: "name email" }, { path: "createdBy", select: "name" }]) });
   } catch (error) { next(error); }
 });
@@ -129,7 +129,7 @@ router.patch("/tasks/:taskId", async (req, res, next) => {
     }
     await task.save();
     const recipients = [task.assignee, task.createdBy];
-    await Promise.all([notifyUsers({ company: companyId(req), recipients, actor: req.user._id, type: "TASK_UPDATED", title: "Task updated", message: task.title + (previousStatus !== task.status ? " moved to " + task.status.replace("_", " ") : previousAssignee !== String(task.assignee) ? " was reassigned" : " details changed"), link: "/projects" }), audit({ company: companyId(req), actor: req.user._id, action: "TASK_UPDATED", entityType: "Task", entityId: task._id, details: { label: task.title, fromStatus: previousStatus, toStatus: task.status } })]);
+    await Promise.all([notifyUsers({ company: companyId(req), recipients, actor: req.user._id, type: "TASK_UPDATED", title: "Task updated", message: task.title + (previousStatus !== task.status ? " moved to " + task.status.replace("_", " ") : previousAssignee !== String(task.assignee) ? " was reassigned" : " details changed") }), audit({ company: companyId(req), actor: req.user._id, action: "TASK_UPDATED", entityType: "Task", entityId: task._id, details: { label: task.title, fromStatus: previousStatus, toStatus: task.status } })]);
     res.json({ task: await task.populate([{ path: "assignee", select: "name email" }, { path: "comments.author", select: "name role" }]) });
   } catch (error) { next(error); }
 });
@@ -169,7 +169,7 @@ router.post("/tasks/:taskId/comments", async (req, res, next) => {
     if (!allowed) return res.status(403).json({ message: "You cannot comment on this task" });
     task.comments.push({ author: req.user._id, body });
     await task.save();
-    await Promise.all([notifyUsers({ company: companyId(req), recipients: [task.assignee, task.createdBy], actor: req.user._id, type: "TASK_COMMENT", title: "New task comment", message: "A comment was added to " + task.title, link: "/projects" }), audit({ company: companyId(req), actor: req.user._id, action: "TASK_COMMENTED", entityType: "Task", entityId: task._id, details: { label: task.title } })]);
+    await Promise.all([notifyUsers({ company: companyId(req), recipients: [task.assignee, task.createdBy], actor: req.user._id, type: "TASK_COMMENT", title: "New task comment", message: "A comment was added to " + task.title }), audit({ company: companyId(req), actor: req.user._id, action: "TASK_COMMENTED", entityType: "Task", entityId: task._id, details: { label: task.title } })]);
     const updated = await Task.findById(task._id).populate("comments.author", "name role");
     res.status(201).json({ comments: updated.comments });
   } catch (error) { next(error); }
